@@ -1,0 +1,95 @@
+pipeline {
+    agent any
+
+    triggers {
+        pollSCM '*/5 * * * *'
+    }
+
+    parameters {
+        choice(
+            name: 'DEPLOY_ENV',
+            choices: ['staging', 'production'],
+            description: 'Target deployment environment'
+        )
+        booleanParam(
+            name: 'SKIP_TESTS',
+            defaultValue: false,
+            description: 'Skip the test stage'
+        )
+    }
+
+    environment {
+        APP_NAME      = 'web-app'
+        ARTIFACT_NAME = "${APP_NAME}-build-${env.BUILD_NUMBER}.tar.gz"
+    }
+
+    stages {
+        stage('Install') {
+            steps {
+                echo "Installing dependencies for ${env.APP_NAME}..."
+                sh 'pip install -r requirements.txt --quiet'
+            }
+        }
+
+        stage('Test') {
+            when {
+                expression { return params.SKIP_TESTS == false }
+            }
+            steps {
+                echo 'Running tests...'
+                sh 'python -m pytest tests/'
+            }
+        }
+
+        stage('Build Artifact') {
+            steps {
+                echo "Creating artifact: ${env.ARTIFACT_NAME}"
+                sh 'tar -czf $ARTIFACT_NAME app.py'
+                sh 'ls -lh $ARTIFACT_NAME'
+            }
+        }
+
+        stage('Deploy Staging') {
+            when {
+                expression { return params.DEPLOY_ENV == 'staging' }
+            }
+            steps {
+                echo 'Deploying to staging...'
+            }
+        }
+
+        stage('Approval') {
+            when {
+                expression { return params.DEPLOY_ENV == 'production' }
+            }
+            steps {
+                input message: "Deploy ${env.ARTIFACT_NAME} to production?", ok: 'Yes, deploy'
+            }
+        }
+
+        stage('Deploy Production') {
+            when {
+                expression { return params.DEPLOY_ENV == 'production' }
+            }
+            steps {
+                echo 'Deploying to production...'
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: '*.tar.gz', allowEmptyArchive: true
+            echo "Result: ${currentBuild.currentResult} | Duration: ${currentBuild.durationString}"
+        }
+        success {
+            echo "Congratulations! ${env.APP_NAME} build #${env.BUILD_NUMBER} deployed successfully."
+        }
+        failure {
+            echo "ALERT: ${env.APP_NAME} build #${env.BUILD_NUMBER} failed. Check the console output."
+        }
+        cleanup {
+            sh 'rm -f *.tar.gz || true'
+        }
+    }
+}

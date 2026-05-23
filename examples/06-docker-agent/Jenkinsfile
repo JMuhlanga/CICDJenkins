@@ -1,0 +1,70 @@
+// Example 06 — Docker Agent
+// Instead of installing tools on the Jenkins agent, pull a Docker image and
+// run each stage inside a fresh container. The container is discarded after use.
+//
+// Prerequisite: Jenkins must have the Docker Pipeline plugin installed and
+// Docker accessible (e.g. via tcp://localhost:2375 using alpine/socat).
+//
+// Two patterns shown below:
+//   A) One image for the whole pipeline  (top-level agent)
+//   B) Different images per stage        (agent none at top + per-stage agent)
+
+// ─── Pattern A: single image for the whole pipeline ───────────────────────────
+pipeline {
+    agent {
+        docker {
+            image 'python:3.11-slim'   // every stage runs inside this container
+            args  '-v /tmp:/tmp'       // optional: extra docker run arguments
+        }
+    }
+
+    stages {
+        stage('Check Python') {
+            steps {
+                sh 'python --version'
+            }
+        }
+
+        stage('Install & Test') {
+            steps {
+                sh '''
+                    pip install requests --quiet
+                    python -c "import requests; print('requests version:', requests.__version__)"
+                '''
+            }
+        }
+    }
+}
+
+
+// ─── Pattern B: different image per stage ─────────────────────────────────────
+// Uncomment this pipeline (and comment out Pattern A above) to try it.
+
+// pipeline {
+//     agent none   // no global agent — each stage declares its own
+//
+//     stages {
+//         stage('Build — Node') {
+//             agent { docker { image 'node:20-alpine' } }
+//             steps {
+//                 sh 'node --version'
+//                 sh 'npm --version'
+//             }
+//         }
+//
+//         stage('Test — Python') {
+//             agent { docker { image 'python:3.11-slim' } }
+//             steps {
+//                 sh 'python --version'
+//                 sh 'python -m pytest --version'
+//             }
+//         }
+//
+//         stage('Deploy — Alpine') {
+//             agent { docker { image 'alpine:3.19' } }
+//             steps {
+//                 sh 'echo "Deploying from a minimal Alpine container"'
+//             }
+//         }
+//     }
+// }

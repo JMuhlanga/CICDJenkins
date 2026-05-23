@@ -1,0 +1,84 @@
+// Example 07 — Conditional Stages (when)
+// The `when` directive skips a stage unless its condition is true.
+// Evaluated before the stage's agent is allocated (saves resources).
+//
+// Common conditions:
+//   branch        — matches a branch name or pattern
+//   environment   — checks an env var value
+//   expression    — arbitrary Groovy boolean expression
+//   not           — negates another condition
+//   allOf / anyOf — AND / OR of multiple conditions
+
+pipeline {
+    agent any
+
+    environment {
+        DEPLOY_ENV = 'staging'   // try changing to 'production'
+    }
+
+    parameters {
+        booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip test stage')
+    }
+
+    stages {
+        stage('Build') {
+            steps {
+                echo 'Building...'
+            }
+        }
+
+        // Skipped when SKIP_TESTS param is true
+        stage('Test') {
+            when {
+                expression { return params.SKIP_TESTS == false }
+            }
+            steps {
+                echo 'Running tests...'
+            }
+        }
+
+        // Only runs on the main branch
+        stage('Integration Test') {
+            when {
+                branch 'main'
+            }
+            steps {
+                echo 'Running integration tests (main branch only)...'
+            }
+        }
+
+        // Only runs when deploying to production
+        stage('Approval Gate') {
+            when {
+                environment name: 'DEPLOY_ENV', value: 'production'
+            }
+            steps {
+                // Pause the pipeline and wait for a human to approve in the UI
+                input message: 'Deploy to production?', ok: 'Yes, ship it'
+            }
+        }
+
+        // Runs for both staging and production (anyOf)
+        stage('Deploy') {
+            when {
+                anyOf {
+                    environment name: 'DEPLOY_ENV', value: 'staging'
+                    environment name: 'DEPLOY_ENV', value: 'production'
+                }
+            }
+            steps {
+                echo "Deploying to ${env.DEPLOY_ENV}..."
+            }
+        }
+
+        // Never runs on main (not condition)
+        stage('Feature Flag Cleanup') {
+            when {
+                not { branch 'main' }
+            }
+            steps {
+                echo 'Cleaning up feature flags on non-main branch...'
+            }
+        }
+    }
+}

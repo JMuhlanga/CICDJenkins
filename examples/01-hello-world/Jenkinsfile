@@ -1,0 +1,14 @@
+// Example 01 — Hello World
+// The simplest possible pipeline. A good sanity check that Jenkins is working.
+
+pipeline {
+    agent any
+
+    stages {
+        stage('Hello') {
+            steps {
+                echo 'Hello, Jenkins!'
+            }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Greet') {
+            steps {
+                echo 'Hello from Jenkins!'
+            }
+        }
+
+        stage('System Info') {
+            steps {
+                sh '''
+                    date
+                    whoami
+                '''
+            }
+        }
+
+        stage('Finish') {
+            steps {
+                echo 'Pipeline complete.'
+            }
+        }
+    }
+}

@@ -1,0 +1,131 @@
+// Example 08 — Full Python App Pipeline
+// A realistic end-to-end pipeline for a Python project.
+// Covers: install → lint → test → coverage → build artifact → deploy.
+//
+// Assumes the repo has:
+//   requirements.txt
+//   requirements-dev.txt   (flake8, pytest, pytest-cov)
+//   src/                   (application source)
+//   tests/                 (test files)
+
+pipeline {
+    agent {
+        docker {
+            image 'python:3.11-slim'
+            args '--user root'
+        }
+    }
+
+    environment {
+        APP_NAME    = 'my-python-app'
+        VENV_DIR    = '.venv'
+        ARTIFACT    = "${APP_NAME}-${env.BUILD_NUMBER}.tar.gz"
+    }
+
+    triggers {
+        pollSCM '*/5 * * * *'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+                echo "Building commit: ${env.GIT_COMMIT?.take(7)}"
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh '''
+                    python -m venv $VENV_DIR
+                    . $VENV_DIR/bin/activate
+                    pip install --upgrade pip --quiet
+                    pip install -r requirements.txt --quiet
+                    pip install -r requirements-dev.txt --quiet
+                '''
+            }
+        }
+
+        stage('Lint') {
+            steps {
+                sh '''
+                    . $VENV_DIR/bin/activate
+                    flake8 src/ --max-line-length=120 --statistics
+                '''
+            }
+        }
+
+        stage('Test & Coverage') {
+            steps {
+                sh '''
+                    . $VENV_DIR/bin/activate
+                    pytest tests/ \
+                        --junitxml=reports/junit.xml \
+                        --cov=src \
+                        --cov-report=xml:reports/coverage.xml \
+                        --cov-fail-under=80
+                '''
+            }
+            post {
+                always {
+                    // Publish test results to Jenkins UI (requires JUnit plugin)
+                    junit 'reports/junit.xml'
+                }
+            }
+        }
+
+        stage('Build Artifact') {
+            steps {
+                sh '''
+                    tar --exclude=.venv \
+                        --exclude=__pycache__ \
+                        --exclude=.git \
+                        -czf $ARTIFACT src/ requirements.txt
+                    echo "Artifact created: $ARTIFACT"
+                    ls -lh $ARTIFACT
+                '''
+            }
+        }
+
+        stage('Deploy to Staging') {
+            when {
+                branch 'main'
+            }
+            steps {
+                echo "Deploying ${env.ARTIFACT} to staging..."
+                // Real-world: scp, ansible, kubectl, aws s3 cp, etc.
+                sh 'echo "Deployment complete"'
+            }
+        }
+
+        stage('Deploy to Production') {
+            when {
+                branch 'main'
+            }
+            steps {
+                // Human approval required before production deploy
+                input message: "Deploy ${env.ARTIFACT} to production?", ok: 'Deploy'
+                echo 'Deploying to production...'
+                sh 'echo "Production deployment complete"'
+            }
+        }
+
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: '*.tar.gz', allowEmptyArchive: true
+            echo "Pipeline ${currentBuild.currentResult}: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
+        }
+        success {
+            echo "Build passed in ${currentBuild.durationString}"
+        }
+        failure {
+            echo 'Build failed — check the console output above for details.'
+        }
+        cleanup {
+            sh 'rm -rf $VENV_DIR reports/ *.tar.gz || true'
+        }
+    }
+}

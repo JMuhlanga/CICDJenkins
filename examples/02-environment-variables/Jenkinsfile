@@ -1,0 +1,56 @@
+// Example 02 — Environment Variables
+// Shows how to define and use env vars at pipeline level and stage level.
+// Jenkins also provides built-in vars like BUILD_NUMBER, JOB_NAME, WORKSPACE.
+
+pipeline {
+    agent any
+
+    // Pipeline-wide env vars — available in every stage
+    environment {
+        APP_NAME    = 'my-app'
+        APP_VERSION = '1.0.0'
+        DEPLOY_ENV  = 'staging'
+    }
+
+    stages {
+        stage('Print Global Vars') {
+            steps {
+                echo "App:     ${env.APP_NAME}"
+                echo "Version: ${env.APP_VERSION}"
+                echo "Env:     ${env.DEPLOY_ENV}"
+            }
+        }
+
+        stage('Print Built-in Vars') {
+            steps {
+                // Jenkins automatically provides these — no need to declare them
+                echo "Build number : ${env.BUILD_NUMBER}"
+                echo "Job name     : ${env.JOB_NAME}"
+                echo "Workspace    : ${env.WORKSPACE}"
+                echo "Branch       : ${env.GIT_BRANCH}"   // set when repo is checked out
+            }
+        }
+
+        stage('Stage-level Var') {
+            // This var only exists inside this stage
+            environment {
+                STAGE_ONLY = 'I only exist here'
+            }
+            steps {
+                echo "${env.STAGE_ONLY}"
+                // env.APP_NAME is still accessible here too — scope inherits downward
+                echo "Global var still visible: ${env.APP_NAME}"
+            }
+        }
+
+        stage('Using Vars in Shell') {
+            steps {
+                // In sh blocks you can use $VAR or ${VAR} — both work
+                sh '''
+                    echo "Building $APP_NAME version $APP_VERSION"
+                    echo "Target environment: $DEPLOY_ENV"
+                '''
+            }
+        }
+    }
+}

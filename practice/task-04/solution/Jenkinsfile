@@ -1,0 +1,39 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Build') {
+            steps {
+                echo 'Building...'
+            }
+        }
+
+        stage('Verify') {
+            parallel {
+                stage('Unit Tests') {
+                    steps {
+                        sh 'sleep 3 && echo "Unit tests passed"'
+                    }
+                }
+
+                stage('Lint') {
+                    steps {
+                        sh 'sleep 1 && echo "No lint errors"'
+                    }
+                }
+
+                stage('Security Scan') {
+                    steps {
+                        sh 'sleep 2 && echo "No vulnerabilities"'
+                    }
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo 'All checks passed. Deploying...'
+            }
+        }
+    }
+}

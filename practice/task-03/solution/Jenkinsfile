@@ -1,0 +1,65 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'TARGET_ENV',
+            choices: ['staging', 'production'],
+            description: 'Which environment to deploy to'
+        )
+        booleanParam(
+            name: 'RUN_TESTS',
+            defaultValue: true,
+            description: 'Whether to run the test stage'
+        )
+        string(
+            name: 'GREETING',
+            defaultValue: 'Hello',
+            description: 'A custom greeting word'
+        )
+    }
+
+    stages {
+        stage('Greet') {
+            steps {
+                echo "${params.GREETING}, deploying to ${params.TARGET_ENV}!"
+            }
+        }
+
+        stage('Test') {
+            when {
+                expression { return params.RUN_TESTS == true }
+            }
+            steps {
+                echo 'Running tests...'
+            }
+        }
+
+        stage('Deploy to Staging') {
+            when {
+                expression { return params.TARGET_ENV == 'staging' }
+            }
+            steps {
+                echo 'Deploying to staging.'
+            }
+        }
+
+        stage('Approval') {
+            when {
+                expression { return params.TARGET_ENV == 'production' }
+            }
+            steps {
+                input message: 'Proceed to production?', ok: 'Deploy'
+            }
+        }
+
+        stage('Deploy to Production') {
+            when {
+                expression { return params.TARGET_ENV == 'production' }
+            }
+            steps {
+                echo 'Deploying to production.'
+            }
+        }
+    }
+}

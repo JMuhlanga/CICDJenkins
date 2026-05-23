@@ -1,0 +1,62 @@
+// Example 03 — Parameters
+// Parameterized builds let you pass values into the pipeline at run time.
+// Jenkins renders a form in the UI when you click "Build with Parameters".
+//
+// Parameter types:
+//   string   — free-text input
+//   booleanParam — checkbox (true/false)
+//   choice   — dropdown list
+//   text     — multi-line text area
+//   password — masked string (not stored as a credential)
+
+pipeline {
+    agent any
+
+    parameters {
+        string(
+            name: 'TARGET_ENV',
+            defaultValue: 'staging',
+            description: 'Which environment to deploy to (staging / production)'
+        )
+
+        booleanParam(
+            name: 'RUN_TESTS',
+            defaultValue: true,
+            description: 'Tick to run the test suite'
+        )
+
+        choice(
+            name: 'LOG_LEVEL',
+            choices: ['INFO', 'DEBUG', 'WARN', 'ERROR'],
+            description: 'Log verbosity for this run'
+        )
+    }
+
+    stages {
+        stage('Show Parameters') {
+            steps {
+                echo "Target environment : ${params.TARGET_ENV}"
+                echo "Run tests          : ${params.RUN_TESTS}"
+                echo "Log level          : ${params.LOG_LEVEL}"
+            }
+        }
+
+        stage('Test') {
+            // Skip this stage entirely when the caller unchecks RUN_TESTS
+            when {
+                expression { return params.RUN_TESTS == true }
+            }
+            steps {
+                echo "Running tests (log level: ${params.LOG_LEVEL})..."
+                sh 'echo "All tests passed"'
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                echo "Deploying to ${params.TARGET_ENV}..."
+                sh "echo 'Deployed to ${params.TARGET_ENV}'"
+            }
+        }
+    }
+}

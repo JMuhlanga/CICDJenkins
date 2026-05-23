@@ -1,0 +1,41 @@
+pipeline {
+    agent any
+
+    environment {
+        APP_NAME = 'my-app'
+        VERSION  = '2.0.0'
+    }
+
+    stages {
+        stage('Build') {
+            steps {
+                sh '''
+                    cat > release-notes.txt << EOF
+App: $APP_NAME
+Version: $VERSION
+Build: $BUILD_NUMBER
+EOF
+                    cat release-notes.txt
+                '''
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo "Testing ${env.APP_NAME} v${env.VERSION}..."
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'release-notes.txt', allowEmptyArchive: true
+        }
+        success {
+            echo 'Build succeeded!'
+        }
+        failure {
+            echo 'Build failed! Check the logs.'
+        }
+    }
+}

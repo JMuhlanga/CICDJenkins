@@ -1,0 +1,68 @@
+// Example 04 — Post Actions
+// The `post` block runs after all stages finish.
+// Use it for notifications, cleanup, and archiving artifacts.
+//
+// Post conditions (in execution order):
+//   always    — runs no matter what
+//   changed   — runs if the build result changed from the previous run
+//   fixed     — runs if previous was failure and current is success
+//   regression— runs if previous was success and current is failure
+//   success   — runs only on success
+//   unstable  — runs when build is marked unstable (e.g. test failures reported via junit)
+//   failure   — runs only on failure
+//   aborted   — runs if the build was manually aborted
+//   cleanup   — runs last, after all other post conditions
+
+pipeline {
+    agent any
+
+    stages {
+        stage('Build') {
+            steps {
+                echo 'Building...'
+                sh 'mkdir -p build && echo "artifact" > build/app.txt'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo 'Testing...'
+                // Uncomment the line below to simulate a failure and trigger the failure block:
+                // sh 'exit 1'
+                sh 'echo "tests passed"'
+            }
+        }
+    }
+
+    post {
+        always {
+            echo '--- POST: always ---'
+            echo "Build #${env.BUILD_NUMBER} of ${env.JOB_NAME} finished."
+            // Archive any files produced so Jenkins stores them for download
+            archiveArtifacts artifacts: 'build/**', allowEmptyArchive: true
+        }
+
+        success {
+            echo '--- POST: success ---'
+            echo 'Pipeline passed! Ship it.'
+            // Real-world: send a Slack message, trigger a deployment, etc.
+        }
+
+        failure {
+            echo '--- POST: failure ---'
+            echo 'Pipeline failed! Notify the team.'
+            // Real-world: emailext body: '...', to: 'team@example.com'
+        }
+
+        changed {
+            echo '--- POST: changed ---'
+            echo 'Build result is different from the previous run.'
+        }
+
+        cleanup {
+            echo '--- POST: cleanup ---'
+            // Runs after all other post steps — good for deleting temp files
+            sh 'rm -rf build/'
+        }
+    }
+}

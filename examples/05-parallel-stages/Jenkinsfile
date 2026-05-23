@@ -1,0 +1,63 @@
+// Example 05 — Parallel Stages
+// Running stages in parallel cuts total pipeline time when tasks are independent.
+//
+// Flow without parallel:
+//   [Unit Tests] ──► [Lint] ──► [Security Scan]   total: 3 units of time
+//
+// Flow with parallel:
+//   ┌── [Unit Tests]   ──┐
+//   ├── [Lint]          ──┤ ──► all finish together: 1 unit of time
+//   └── [Security Scan] ──┘
+//
+// Rule: only parallelize stages that are truly independent (no shared state).
+
+pipeline {
+    agent any
+
+    stages {
+        stage('Build') {
+            // Sequential — must complete before parallel tests begin
+            steps {
+                echo 'Building application...'
+                sh 'echo "build artifact" > app.bin'
+            }
+        }
+
+        stage('Verify') {
+            // This single stage runs three branches in parallel
+            parallel {
+
+                stage('Unit Tests') {
+                    steps {
+                        echo 'Running unit tests...'
+                        sh 'sleep 2 && echo "Unit tests passed"'
+                    }
+                }
+
+                stage('Lint') {
+                    steps {
+                        echo 'Running linter...'
+                        sh 'sleep 1 && echo "No lint errors"'
+                    }
+                }
+
+                stage('Security Scan') {
+                    steps {
+                        echo 'Running security scan...'
+                        sh 'sleep 3 && echo "No vulnerabilities found"'
+                    }
+                }
+
+            }
+            // All three branches must pass — if any fail the stage fails
+        }
+
+        stage('Deploy') {
+            // Sequential — only runs after all parallel branches pass
+            steps {
+                echo 'All checks passed. Deploying...'
+                sh 'rm -f app.bin'
+            }
+        }
+    }
+}
